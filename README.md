@@ -53,4 +53,12 @@ La console repose sur les routes admin déjà présentes dans le dépôt `gotfit
 
 Toutes les opérations sensibles restent contrôlées côté Laravel par `auth:sanctum` et le rôle administrateur.
 
+## WhatsApp Business
+
+La rubrique **Configuration & clés** permet de renseigner l’ID du numéro Meta,
+l’ID du compte WhatsApp Business, le jeton permanent, le jeton de vérification,
+le secret de l’application, le numéro public et le message de support. L’écran
+affiche l’URL du webhook et permet d’envoyer le modèle Meta `hello_world` à un
+numéro de test. Les secrets restent côté API et ne sont jamais relus par React.
+
 Consulter `DEPLOIEMENT_GOTFIT_ADMIN_2026-08-25.md` pour la mise en production sur le VPS.

@@ -245,3 +245,11 @@ export type SystemSetting = {
   source: "database" | "environment";
   value: string;
 };
+
+export type WhatsAppStatus = {
+  enabled: boolean;
+  configured: boolean;
+  webhook_url: string;
+  event_count: number;
+  last_event_at: string | null;
+};

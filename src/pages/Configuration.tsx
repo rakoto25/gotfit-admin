@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { adminApi, getApiError } from "../api/admin";
 import { Icon } from "../components/admin/Icon";
 import { LoadingState, Notice, PageHeader, StatusBadge } from "../components/admin/Ui";
-import type { SystemSetting } from "../types/admin";
+import type { SystemSetting, WhatsAppStatus } from "../types/admin";
 
 const asBoolean = (value: string) => value === "true" || value === "1";
 
@@ -11,6 +11,11 @@ export default function Configuration() {
   const [values, setValues] = useState<Record<string, string | boolean>>({});
   const [loading, setLoading] = useState(true);
   const [savingGroup, setSavingGroup] = useState("");
+  const [whatsappStatus, setWhatsappStatus] = useState<WhatsAppStatus | null>(null);
+  const [whatsappRecipient, setWhatsappRecipient] = useState("");
+  const [whatsappTemplate, setWhatsappTemplate] = useState("hello_world");
+  const [whatsappLanguage, setWhatsappLanguage] = useState("en_US");
+  const [testingWhatsapp, setTestingWhatsapp] = useState(false);
   const [notice, setNotice] = useState<{ tone: "error" | "success" | "info"; text: string } | null>(null);
 
   const load = async () => {
@@ -53,6 +58,12 @@ export default function Configuration() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    adminApi.whatsappStatus()
+      .then(setWhatsappStatus)
+      .catch(() => setWhatsappStatus(null));
+  }, []);
+
   const groups = useMemo(() => {
     const result = new Map<string, SystemSetting[]>();
     settings.forEach((setting) => result.set(setting.group, [...(result.get(setting.group) || []), setting]));
@@ -72,10 +83,36 @@ export default function Configuration() {
         item.type === "boolean" ? asBoolean(item.value) : item.value,
       ])));
       setNotice({ tone: "success", text: `${group} : configuration enregistrée.` });
+      if (group === "WhatsApp Business") {
+        setWhatsappStatus(await adminApi.whatsappStatus());
+      }
     } catch (error) {
       setNotice({ tone: "error", text: getApiError(error, "La configuration n’a pas pu être enregistrée.") });
     } finally {
       setSavingGroup("");
+    }
+  };
+
+  const testWhatsapp = async () => {
+    if (!whatsappRecipient.trim()) {
+      setNotice({ tone: "error", text: "Saisissez un numéro destinataire au format international." });
+      return;
+    }
+
+    setTestingWhatsapp(true);
+    setNotice(null);
+    try {
+      const message = await adminApi.testWhatsApp({
+        recipient: whatsappRecipient.trim(),
+        template: whatsappTemplate.trim() || "hello_world",
+        language: whatsappLanguage.trim() || "en_US",
+      });
+      setNotice({ tone: "success", text: message });
+      setWhatsappStatus(await adminApi.whatsappStatus());
+    } catch (error) {
+      setNotice({ tone: "error", text: getApiError(error, "Le test WhatsApp a échoué.") });
+    } finally {
+      setTestingWhatsapp(false);
     }
   };
 
@@ -180,6 +217,55 @@ export default function Configuration() {
                   </div>
                 ))}
               </div>
+              {group === "WhatsApp Business" && (
+                <div className="config-whatsapp-test">
+                  <div className="config-whatsapp-test__status">
+                    <div>
+                      <span>Webhook Meta</span>
+                      <strong>{whatsappStatus?.webhook_url || "Enregistrement requis"}</strong>
+                    </div>
+                    <StatusBadge tone={whatsappStatus?.configured && whatsappStatus?.enabled ? "success" : "warning"}>
+                      {whatsappStatus?.configured && whatsappStatus?.enabled ? "Prêt" : "Configuration incomplète"}
+                    </StatusBadge>
+                  </div>
+                  <p>
+                    Enregistrez cette URL dans Meta Developers, abonnez le compte au champ <code>messages</code>,
+                    puis utilisez le modèle Meta <code>hello_world</code> pour le premier test.
+                  </p>
+                  <div className="config-whatsapp-test__form">
+                    <label>
+                      Numéro de test
+                      <input
+                        type="tel"
+                        value={whatsappRecipient}
+                        placeholder="+33612345678"
+                        onChange={(event) => setWhatsappRecipient(event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Modèle
+                      <input value={whatsappTemplate} onChange={(event) => setWhatsappTemplate(event.target.value)} />
+                    </label>
+                    <label>
+                      Langue
+                      <input value={whatsappLanguage} onChange={(event) => setWhatsappLanguage(event.target.value)} />
+                    </label>
+                    <button
+                      className="ops-button ops-button--secondary"
+                      type="button"
+                      disabled={testingWhatsapp || !whatsappStatus?.configured || !whatsappStatus?.enabled}
+                      onClick={() => void testWhatsapp()}
+                    >
+                      {testingWhatsapp ? <span className="ops-spinner" /> : <Icon name="message" size={17} />}
+                      Envoyer le test
+                    </button>
+                  </div>
+                  <small>
+                    {whatsappStatus?.event_count || 0} événement(s) webhook reçu(s)
+                    {whatsappStatus?.last_event_at ? ` — dernier : ${new Date(whatsappStatus.last_event_at).toLocaleString("fr-FR")}` : ""}
+                  </small>
+                </div>
+              )}
             </section>
           ))}
         </div>

@@ -1688,6 +1688,64 @@
   font-weight: 700;
 }
 
+.config-whatsapp-test {
+  display: grid;
+  gap: 16px;
+  padding: 22px 24px;
+  border-top: 1px solid var(--ops-border);
+  background: #f8faf9;
+}
+
+.config-whatsapp-test__status,
+.config-whatsapp-test__form {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.config-whatsapp-test__status > div {
+  display: grid;
+  gap: 5px;
+}
+
+.config-whatsapp-test__status span,
+.config-whatsapp-test small,
+.config-whatsapp-test p {
+  color: var(--ops-muted);
+}
+
+.config-whatsapp-test__status strong {
+  overflow-wrap: anywhere;
+}
+
+.config-whatsapp-test p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.config-whatsapp-test__form {
+  align-items: flex-end;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.config-whatsapp-test__form label {
+  display: grid;
+  min-width: 170px;
+  flex: 1;
+  gap: 7px;
+  font-weight: 700;
+}
+
+.config-whatsapp-test__form input {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--ops-border);
+  border-radius: 11px;
+  background: #fff;
+}
+
 .config-toggle input {
   width: 19px;
   height: 19px;
@@ -1834,5 +1892,16 @@
 
   .config-field__label {
     flex-direction: column;
+  }
+
+  .config-whatsapp-test__status,
+  .config-whatsapp-test__form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .config-whatsapp-test__form label,
+  .config-whatsapp-test__form .ops-button {
+    width: 100%;
   }
 }

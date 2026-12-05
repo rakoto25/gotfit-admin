@@ -13,6 +13,7 @@ import type {
   Reservation,
   LegalDocument,
   SystemSetting,
+  WhatsAppStatus,
 } from "../types/admin";
 
 type ApiRecord = Record<string, unknown>;
@@ -256,5 +257,23 @@ export const adminApi = {
 
   async resetSystemSetting(key: string): Promise<void> {
     await api.delete(`/admin/system-settings/${encodeURIComponent(key)}`);
+  },
+
+  async whatsappStatus(): Promise<WhatsAppStatus> {
+    const { data } = await api.get("/admin/whatsapp/status");
+    return asRecord(data) as WhatsAppStatus;
+  },
+
+  async testWhatsApp(payload: {
+    recipient: string;
+    template: string;
+    language: string;
+  }): Promise<string> {
+    const { data } = await api.post("/admin/whatsapp/test", {
+      ...payload,
+      mode: "template",
+    });
+    const response = asRecord(data);
+    return typeof response.message === "string" ? response.message : "Message accepté par Meta.";
   },
 };
