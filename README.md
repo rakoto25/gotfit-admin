@@ -53,12 +53,11 @@ La console repose sur les routes admin déjà présentes dans le dépôt `gotfit
 
 Toutes les opérations sensibles restent contrôlées côté Laravel par `auth:sanctum` et le rôle administrateur.
 
-## WhatsApp Business
+## WhatsApp GotFit
 
-La rubrique **Configuration & clés** permet de renseigner l’ID du numéro Meta,
-l’ID du compte WhatsApp Business, le jeton permanent, le jeton de vérification,
-le secret de l’application, le numéro public et le message de support. L’écran
-affiche l’URL du webhook et permet d’envoyer le modèle Meta `hello_world` à un
-numéro de test. Les secrets restent côté API et ne sont jamais relus par React.
+La rubrique **Configuration & clés** affiche le contact WhatsApp direct de
+GotFit. Le lien `https://wa.me/33781053835` ouvre une conversation avec le
+numéro `07 81 05 38 35`. Cette intégration par lien direct ne nécessite aucun
+token, webhook ou compte Meta Developers.
 
 Consulter `DEPLOIEMENT_GOTFIT_ADMIN_2026-08-25.md` pour la mise en production sur le VPS.
