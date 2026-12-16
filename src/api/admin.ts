@@ -171,6 +171,22 @@ export const adminApi = {
     };
   },
 
+  async reconcilePayments(): Promise<{
+    repaired_local: number;
+    checked_stripe: number;
+    reconciled_stripe: number;
+    stripe_errors: number;
+  }> {
+    const { data } = await api.post("/admin/payments/reconcile");
+    const record = asRecord(data);
+    return {
+      repaired_local: asNumber(record.repaired_local),
+      checked_stripe: asNumber(record.checked_stripe),
+      reconciled_stripe: asNumber(record.reconciled_stripe),
+      stripe_errors: asNumber(record.stripe_errors),
+    };
+  },
+
   async updateAnnouncement(id: number, payload: ApiRecord): Promise<Announcement> {
     const { data } = await api.put(`/annonces/${id}`, payload);
     return asRecord(data).annonce as Announcement;

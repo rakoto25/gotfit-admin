@@ -111,6 +111,9 @@ export default function Payment() {
     setLoading(true);
     setError("");
     try {
+      // Rejoue de façon idempotente les confirmations Stripe qui auraient été
+      // interrompues avant d'alimenter le grand livre local.
+      await adminApi.reconcilePayments().catch(() => undefined);
       const [paymentData, reservationData, businessSettings] = await Promise.all([
         adminApi.payments(),
         adminApi.reservations(),
@@ -188,6 +191,7 @@ export default function Payment() {
   };
 
   const refreshPaymentsOnly = async () => {
+    await adminApi.reconcilePayments().catch(() => undefined);
     const data = await adminApi.payments();
     setPayments(data.payments);
     setSummary(data.summary);

@@ -49,10 +49,11 @@ const statusPresentation = (status?: string) => {
 };
 
 const imageUrl = (item: Announcement) => {
-  if (!item.image) return "";
-  if (item.image.startsWith("http")) return item.image;
+  const image = item.image_url || item.image;
+  if (!image) return "";
+  if (image.startsWith("http")) return image;
   const apiUrl = String(import.meta.env.VITE_API_URL || "").replace(/\/api\/?$/, "");
-  return apiUrl + "/storage/" + item.image.replace(/^\//, "");
+  return apiUrl + "/storage/" + image.replace(/^\//, "");
 };
 
 export default function Annonce() {
@@ -298,7 +299,13 @@ export default function Annonce() {
             </>
           }
         >
-          {imageUrl(selected) && <img src={imageUrl(selected)} alt="" style={{ width: "100%", maxHeight: 260, objectFit: "cover", borderRadius: 16, marginBottom: 14 }}/>}
+          {imageUrl(selected) && (
+            <img
+              src={imageUrl(selected)}
+              alt={titleOf(selected)}
+              style={{ width: "100%", height: 260, objectFit: "contain", background: "#f8fafc", borderRadius: 16, marginBottom: 14 }}
+            />
+          )}
           <div className="ops-detail-grid">
             <div className="ops-detail"><span>Auteur</span><strong>{selected.user?.name || "Utilisateur"}<br/>{selected.user?.email}</strong></div>
             <div className="ops-detail"><span>Statut du compte</span><strong>{selected.user?.account_status || "Non renseigné"}</strong></div>

@@ -52,6 +52,7 @@ export type Announcement = {
   location?: string | null;
   address?: string | null;
   image?: string | null;
+  image_url?: string | null;
   is_boosted?: boolean;
   created_at?: string;
   user?: AdminUser;
