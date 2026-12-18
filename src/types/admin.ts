@@ -117,6 +117,20 @@ export type PackOffer = {
   valid_until?: string | null;
 };
 
+export type PackRefundRequest = {
+  id: number;
+  pack_id: number;
+  reason: string;
+  status: "pending" | "approved" | "rejected" | string;
+  retention_rate: number | string;
+  refund_amount?: number | null;
+  retained_amount?: number | null;
+  stripe_refund_id?: string | null;
+  admin_note?: string | null;
+  resolved_at?: string | null;
+  created_at?: string | null;
+};
+
 export type Pack = {
   id: number;
   offer_id?: number;
@@ -142,6 +156,7 @@ export type Pack = {
   coach?: AdminUser;
   offer?: PackOffer;
   sessions?: PackSession[];
+  refund_request?: PackRefundRequest | null;
 };
 
 export type Reservation = {

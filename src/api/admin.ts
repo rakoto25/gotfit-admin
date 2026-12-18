@@ -218,6 +218,18 @@ export const adminApi = {
     return asRecord(data).session as PackSession;
   },
 
+  async resolvePackRefundRequest(
+    id: number,
+    decision: "approve" | "reject",
+    adminNote?: string
+  ): Promise<Pack> {
+    const { data } = await api.post(`/admin/pack-refund-requests/${id}/resolve`, {
+      decision,
+      admin_note: adminNote || null,
+    });
+    return asRecord(data).pack as Pack;
+  },
+
   async businessSettings(): Promise<BusinessSetting[]> {
     const { data } = await api.get("/admin/business-settings");
     return listFrom<BusinessSetting>(data, ["settings"]);

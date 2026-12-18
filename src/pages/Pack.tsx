@@ -12,7 +12,7 @@ import {
 } from "../components/admin/Ui";
 import type { Pack as PackRecord, PackSession } from "../types/admin";
 
-type Filter = "all" | "active" | "disputed" | "completed" | "refunded";
+type Filter = "all" | "active" | "disputed" | "refund_requested" | "completed" | "refunded";
 
 const money = (cents: unknown, currency = "EUR") =>
   new Intl.NumberFormat("fr-FR", { style: "currency", currency: currency || "EUR" }).format(
@@ -31,6 +31,7 @@ const packBadge = (status: string) => {
   if (status === "active") return { label: "Actif", tone: "info" as const };
   if (status === "completed") return { label: "Terminé", tone: "success" as const };
   if (status === "disputed") return { label: "Litige", tone: "danger" as const };
+  if (status === "refund_requested") return { label: "Remboursement demandé", tone: "warning" as const };
   if (status.includes("refund")) return { label: "Remboursé", tone: "danger" as const };
   return { label: status || "En attente", tone: "warning" as const };
 };
@@ -96,6 +97,7 @@ export default function Pack() {
     commission: packs.reduce((sum, pack) => sum + Number(pack.commission_amount || 0), 0),
     transferred: packs.reduce((sum, pack) => sum + Number(pack.amount_transferred || 0), 0),
     disputes: packs.flatMap((pack) => pack.sessions || []).filter((session) => session.status === "disputed").length,
+    refunds: packs.filter((pack) => pack.refund_request?.status === "pending").length,
   }), [packs]);
 
   const filtered = useMemo(() => {
@@ -124,6 +126,38 @@ export default function Pack() {
     }
   };
 
+  const resolveRefund = async (pack: PackRecord, decision: "approve" | "reject") => {
+    const request = pack.refund_request;
+    if (!request) return;
+    const note = window.prompt(
+      decision === "approve" ? "Note interne ou réponse au client (optionnel) :" : "Motif du refus :",
+      decision === "approve" ? "Coach injoignable, remboursement accepté." : ""
+    );
+    if (note === null) return;
+    if (decision === "reject" && note.trim().length < 3) {
+      setError("Indiquez le motif du refus.");
+      return;
+    }
+    const retained = Math.max(1, Math.round(Number(pack.stripe_amount_paid || 0) * Number(request.retention_rate || 0.5) / 100));
+    const wording = decision === "approve"
+      ? `rembourser ${money(Math.max(0, Number(pack.stripe_amount_paid || 0) - retained), pack.currency)} et conserver ${money(retained, pack.currency)}`
+      : "refuser la demande";
+    if (!window.confirm(`Confirmer : ${wording} ?`)) return;
+
+    setActionId(-request.id);
+    setError("");
+    setSuccess("");
+    try {
+      await adminApi.resolvePackRefundRequest(request.id, decision, note.trim());
+      await loadPacks();
+      setSuccess(decision === "approve" ? "Remboursement Stripe exécuté et pack clôturé." : "Demande refusée et pack réactivé.");
+    } catch (caught) {
+      setError(getApiError(caught, "Impossible de traiter cette demande de remboursement."));
+    } finally {
+      setActionId(null);
+    }
+  };
+
   return (
     <div className="ops-page">
       <PageHeader eyebrow="Stripe Connect" title="Packs & séances"
@@ -137,14 +171,14 @@ export default function Pack() {
         <MetricCard label="Packs encaissés" value={money(totals.collected)} detail={`${packs.length} pack(s) payé(s)`} icon="payment" tone="green"/>
         <MetricCard label="Commission GotFit" value={money(totals.commission)} detail="Calculée avant reversement" icon="trend" tone="orange"/>
         <MetricCard label="Déjà reversé" value={money(totals.transferred)} detail="Transferts séance par séance" icon="wallet" tone="blue"/>
-        <MetricCard label="Litiges ouverts" value={totals.disputes} detail="Décision administrateur requise" icon="alert" tone={totals.disputes ? "red" : "neutral"}/>
+        <MetricCard label="À examiner" value={totals.disputes + totals.refunds} detail={`${totals.refunds} remboursement(s), ${totals.disputes} litige(s)`} icon="alert" tone={totals.disputes || totals.refunds ? "red" : "neutral"}/>
       </section>
 
       <section className="ops-toolbar">
         <label className="ops-search"><Icon name="search" size={18}/><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Pack, offre, client, coach, identifiant Stripe…"/></label>
         <select className="ops-select" value={filter} onChange={(event) => setFilter(event.target.value as Filter)}>
           <option value="all">Tous les packs</option><option value="active">Actifs</option>
-          <option value="disputed">En litige</option><option value="completed">Terminés</option>
+          <option value="disputed">En litige</option><option value="refund_requested">Remboursement demandé</option><option value="completed">Terminés</option>
           <option value="refunded">Remboursés</option>
         </select>
       </section>
@@ -177,6 +211,14 @@ export default function Pack() {
           <div className="ops-detail"><span>Cashback utilisé</span><strong>{money(selected.wallet_amount_used, selected.currency)}</strong></div>
         </div>
         <div className="ops-finance-strip"><div><span>Montant encaissé</span><strong>{money(selected.amount_total, selected.currency)}</strong></div><div><span>Commission GotFit</span><strong>{money(selected.commission_amount, selected.currency)}</strong></div><div><span>Net coach</span><strong>{money(selected.coach_net_amount, selected.currency)}</strong></div></div>
+        {selected.refund_request && <div className="pack-session__dispute">
+          <strong>Demande de remboursement — {selected.refund_request.status === "pending" ? "à traiter" : selected.refund_request.status === "approved" ? "acceptée" : "refusée"}</strong>
+          <span>{selected.refund_request.reason}</span>
+          <span>Retenue prévue : {selected.refund_request.retention_rate} % du paiement Stripe, arrondie au centime.</span>
+          {selected.refund_request.refund_amount != null && <span>Remboursé : {money(selected.refund_request.refund_amount, selected.currency)} · conservé : {money(selected.refund_request.retained_amount, selected.currency)}</span>}
+          {selected.refund_request.admin_note && <span>Note admin : {selected.refund_request.admin_note}</span>}
+          {selected.refund_request.status === "pending" && <div className="ops-row-actions"><button type="button" className="ops-button ops-button--danger" disabled={actionId === -selected.refund_request.id} onClick={() => resolveRefund(selected, "approve")}><Icon name="payment" size={14}/> Accepter et rembourser</button><button type="button" className="ops-button ops-button--secondary" disabled={actionId === -selected.refund_request.id} onClick={() => resolveRefund(selected, "reject")}><Icon name="reject" size={14}/> Refuser</button></div>}
+        </div>}
         <h3 className="ops-section-title">Séances et reversements</h3>
         <div className="pack-session-list">{(selected.sessions || []).map((session) => { const badge = sessionBadge(session.status); return (
           <article className="pack-session" key={session.id}>
