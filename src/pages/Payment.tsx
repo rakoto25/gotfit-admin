@@ -55,6 +55,24 @@ const paymentBadge = (payment: PaymentRecord) => {
   return { label: "En attente", tone: "warning" as const };
 };
 
+const statusLabel = (status?: string | null) => {
+  const labels: Record<string, string> = {
+    pending: "En attente",
+    paid: "Payé",
+    succeeded: "Payé",
+    success: "Payé",
+    completed: "Terminé",
+    validated: "Validée",
+    transferred: "Reversé",
+    disputed: "Contestée",
+    refunded: "Remboursé",
+    cancelled: "Annulé",
+    failed: "Échec",
+  };
+  const key = String(status || "pending").toLowerCase();
+  return labels[key] || "État à contrôler";
+};
+
 const reservationId = (payment: PaymentRecord) => payment.reservation?.id || payment.reservation_id;
 
 const paymentSource = (payment: PaymentRecord) => payment.pack_id
@@ -338,7 +356,7 @@ export default function Payment() {
                       <td><strong>{currency(payment.amount || reservation?.total_client_amount, payment.currency)}</strong></td>
                       <td>{currency(Number(payment.service_fee || 0) + Number(payment.commission || 0), payment.currency)}</td>
                       <td>{currency(payment.intervenant_amount || payment.net_amount || reservation?.intervenant_amount, payment.currency)}</td>
-                      <td><div className="ops-row-actions"><button type="button" className="ops-row-action" onClick={() => setSelected(payment)}><Icon name="eye" size={13}/> Contrôler</button></div></td>
+                      <td><div className="ops-row-actions"><button type="button" className="ops-row-action" onClick={() => setSelected(payment)}><Icon name="eye" size={13}/> Contrôler et agir</button></div></td>
                     </tr>
                   );
                 })}
@@ -367,13 +385,16 @@ export default function Payment() {
             </>
           }
         >
+          <Notice tone="info">
+            « Contrôler » ouvre le détail Stripe. Pour une réservation unitaire, l’administrateur peut valider la prestation, reverser la part coach ou rembourser. Pour un pack, chaque séance est suivie et reversée séparément dans « Packs & séances » après validation du client.
+          </Notice>
           <div className="ops-detail-grid">
             <div className="ops-detail"><span>Client</span><strong>{selected.client?.name || selectedReservation?.client?.name || "Non renseigné"}<br/>{selected.client?.email || selectedReservation?.client?.email}</strong></div>
             <div className="ops-detail"><span>Coach</span><strong>{selected.intervenant?.name || selectedReservation?.intervenant?.name || "Non renseigné"}<br/>{selected.intervenant?.email || selectedReservation?.intervenant?.email}</strong></div>
             <div className="ops-detail"><span>Identifiant Stripe</span><strong>{selected.payment_intent_id || selectedReservation?.payment_intent_id || "Non disponible"}</strong></div>
             <div className="ops-detail"><span>Reversement Stripe</span><strong>{selected.stripe_transfer_id || selectedReservation?.stripe_transfer_id || "Non effectué"}</strong></div>
-            <div className="ops-detail"><span>Statut paiement</span><strong>{selected.status || selectedReservation?.payment_status || "pending"}</strong></div>
-            <div className="ops-detail"><span>{selected.pack_id ? "Pack associé" : "Statut prestation"}</span><strong>{selected.pack_id ? paymentSource(selected) : selectedReservation?.prestation_status || "Non rattachée"}</strong></div>
+            <div className="ops-detail"><span>Statut paiement</span><strong>{statusLabel(selected.status || selectedReservation?.payment_status)}</strong></div>
+            <div className="ops-detail"><span>{selected.pack_id ? "Pack associé" : "Statut prestation"}</span><strong>{selected.pack_id ? paymentSource(selected) : statusLabel(selectedReservation?.prestation_status)}</strong></div>
           </div>
           <div className="ops-finance-strip">
             <div><span>Payé par le client</span><strong>{currency(selected.amount || selectedReservation?.total_client_amount, selected.currency)}</strong></div>

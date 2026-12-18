@@ -49,6 +49,20 @@ const sessionBadge = (status: string) => {
   return { label: labels[status] || status, tone } as const;
 };
 
+const payoutLabel = (status?: string | null) => {
+  const labels: Record<string, string> = {
+    pending: "En attente de validation",
+    processing: "Reversement en cours",
+    paid: "Reversé au coach",
+    transferred: "Reversé au coach",
+    failed: "Échec du reversement",
+    blocked: "Bloqué par un litige",
+    cancelled: "Annulé",
+    refunded: "Remboursé",
+  };
+  return labels[String(status || "pending").toLowerCase()] || "À contrôler";
+};
+
 export default function Pack() {
   const [packs, setPacks] = useState<PackRecord[]>([]);
   const [selected, setSelected] = useState<PackRecord | null>(null);
@@ -148,13 +162,14 @@ export default function Pack() {
                 <td><StatusBadge tone={badge.tone}>{badge.label}</StatusBadge></td>
                 <td><strong>{pack.completed_sessions || 0}/{pack.session_count}</strong></td>
                 <td>{money(pack.amount_total, pack.currency)}</td><td>{money(pack.amount_transferred, pack.currency)}</td>
-                <td><button type="button" className="ops-row-action" onClick={() => setSelected(pack)}><Icon name="eye" size={13}/> Contrôler</button></td>
+                <td><button type="button" className="ops-row-action" onClick={() => setSelected(pack)}><Icon name="eye" size={13}/> Contrôler les séances</button></td>
               </tr>); })}</tbody>
           </table></div>
         ) : <EmptyState icon="wallet" title="Aucun pack trouvé" description="Les packs apparaîtront ici après confirmation du paiement Stripe."/>}
       </section>
 
       {selected && <Modal eyebrow={`PACK-${String(selected.id).padStart(5, "0")}`} title={selected.offer?.title || "Détail du pack"} onClose={() => setSelected(null)}>
+        <Notice tone="info">Le paiement du pack est encaissé en une fois. La part nette du coach est divisée entre les séances au centime près, puis chaque part est libérée après validation de la séance par le client.</Notice>
         <div className="ops-detail-grid">
           <div className="ops-detail"><span>Client</span><strong>{selected.client?.name || "—"}<br/>{selected.client?.email}</strong></div>
           <div className="ops-detail"><span>Coach</span><strong>{selected.coach?.name || "—"}<br/>{selected.coach?.email}</strong></div>
@@ -166,7 +181,7 @@ export default function Pack() {
         <div className="pack-session-list">{(selected.sessions || []).map((session) => { const badge = sessionBadge(session.status); return (
           <article className="pack-session" key={session.id}>
             <div className="pack-session__heading"><div><strong>Séance {session.sequence}</strong><span>{dateTime(session.scheduled_at)}</span></div><StatusBadge tone={badge.tone}>{badge.label}</StatusBadge></div>
-            <div className="pack-session__meta"><span>Dû au coach <strong>{money(session.amount_due, selected.currency)}</strong></span><span>Reversement <strong>{session.stripe_transfer_id || session.payout_status || "En attente"}</strong></span></div>
+            <div className="pack-session__meta"><span>Dû au coach <strong>{money(session.amount_due, selected.currency)}</strong></span><span>Reversement <strong>{session.stripe_transfer_id ? `Effectué (${session.stripe_transfer_id})` : payoutLabel(session.payout_status)}</strong></span></div>
             {session.dispute_reason && <div className="pack-session__dispute"><strong>Motif du litige</strong><span>{session.dispute_reason}</span></div>}
             {session.payout_error && <div className="pack-session__dispute"><strong>Anomalie Stripe</strong><span>{session.payout_error}</span></div>}
             {session.status === "disputed" && <div className="ops-row-actions"><button type="button" className="ops-button ops-button--primary" disabled={actionId === session.id} onClick={() => resolve(session, "validate")}><Icon name="check" size={14}/> Valider et payer</button><button type="button" className="ops-button ops-button--secondary" disabled={actionId === session.id} onClick={() => resolve(session, "cancel")}><Icon name="reject" size={14}/> Annuler</button></div>}
